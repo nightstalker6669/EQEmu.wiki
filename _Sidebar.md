@@ -1,0 +1,6 @@
+**RoF2 navigation**
+
+- [Latest EQEmu server release](https://github.com/nightstalker6669/EQEmu/releases/latest)
+- [Latest PEQ database release](https://github.com/nightstalker6669/EQEmu-Database/releases/latest)
+- [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+- [Restoration roadmap](https://github.com/nightstalker6669/EQEmu/blob/develop/ROADMAP.md)
