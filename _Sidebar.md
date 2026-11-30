@@ -6,3 +6,4 @@
 - [Restoration roadmap](https://github.com/nightstalker6669/EQEmu/blob/develop/ROADMAP.md)
 - [RoF2 FAQ](https://github.com/nightstalker6669/EQEmu/wiki/RoF2-FAQ)
 - [RoF2 protocol reference](https://github.com/nightstalker6669/EQEmu/wiki/RoF2-Protocol)
+- [PEQ database upgrades](https://github.com/nightstalker6669/EQEmu/wiki/PEQ-Database-Upgrades)
