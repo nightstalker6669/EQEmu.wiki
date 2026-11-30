@@ -29,12 +29,33 @@ python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
 
 If you select the optional policy, pass it to both commands. Run the same plan again after applying, or after an interruption, to check the recorded outcome. Keep writers stopped until the matched r47 runtime and required resources are installed and validated. The package README covers blocked plans and recovery.
 
+## EverForge 0.3.1 managed upgrade from r46 to r47
+
+The Linux amd64 Compose upgrade was verified with the default preserve policy, including r47 startup, restoring the pre-upgrade backup into a separate database, and resuming an interrupted cutover. This procedure covers the core server. Use the same r46 Compose project, MariaDB and server-data volumes, private environment, and resource overrides. Keep MariaDB running and stop any external database writers and local file edits during the upgrade.
+
+Use [EverForge `0.3.1`](https://hub.docker.com/r/nightsta69/everforge-rof2/tags) at manifest digest `sha256:1410fe90af253caf65be2576a02f8288bb57e441ce09f351b8ecd98425b9c73e`. From the existing setup directory, save your current helper as a backup and extract the updated helper from the pinned image without starting the game:
+
+```sh
+image=nightsta69/everforge-rof2@sha256:1410fe90af253caf65be2576a02f8288bb57e441ce09f351b8ecd98425b9c73e
+cp -p everforge.py everforge.py.r46-backup
+docker run --rm --entrypoint tar "$image" \
+  -C /opt/everforge/setup -cf - ./everforge.py | tar -xf - ./everforge.py
+```
+
+Set `BOOTSTRAP_IMAGE_TAG=0.3.1` in your existing private `.env`. Keep your existing project name and Compose overrides. Confirm that `docker compose config --images` lists `nightsta69/everforge-rof2:0.3.1` for the server. Use the verified manifest from the upgrade ZIP above:
+
+```sh
+python3 everforge.py update rof2-ci-r47-a1-d7ac36f9b3a6 \
+  --manifest /absolute/path/to/UPGRADE-MANIFEST.json \
+  --manifest-sha256 b791e91f07592b751f0d2728e626ff5a7310da92e6c6789ee1c87b42eb230fb9
+```
+
+The helper stops Compose writers, verifies a private database backup, applies the migration, installs the matched r47 runtime and rebuilds its caches. It restarts the services that were running before the update. If the server was already stopped, start it as usual after the command succeeds.
+
+If the cutover is interrupted after the journal is written, startup stays blocked. Fix the reported issue and rerun the same command with the same manifest and rule policy. Keep the private backup under `/data/admin/upgrade-backup-*`. For rollback, restore the backup into a separate empty database and pair it with the saved r46 files and configuration.
+
 ## Historical upgrade from Field of Scale r26 to Rathe r2
 
 This specific managed-volume upgrade was verified on **EverForge 0.3.0 with Linux amd64 Docker Compose**. The workflow backed up the existing installation, stopped all writers and applied the guarded Rathe migration and managed-volume marker. It then installed the matched server and applied the eight Rathe quest files separately, preserving 52 existing managed quest files. Windows verification covered CI build, tests and published packages. The historical contract identifies the supported starting state and prerequisites.
 
 [Rathe upgrade contract](https://github.com/nightstalker6669/EQEmu-Database/blob/507facf847cb110528126a932e013035ca584bf7/migrations/rathe/UPGRADE-CONTRACT.json) · [EverForge verification scope](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/EVERFORGE.md#validation-and-scope)
-
-## EverForge integration
-
-The managed r46-to-r47 procedure has passed Linux amd64 Compose verification. The versioned public image and Docker instructions are pending registry verification.
