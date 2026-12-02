@@ -6,7 +6,7 @@ The r51 full PEQ dump, including `database/full.sql` in the server ZIP, is for a
 
 ## Standalone MariaDB upgrade from r50 to r51
 
-Use this package for a compatible existing [r50 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-battle-for-rivervale). It adds The Return of King Xorbb and Find the Gems… Or Die! while preserving the installed expansion, AA, and custom rules. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
+Use this package for a compatible existing [r50 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-battle-for-rivervale). It adds The Return of King Xorbb and Find the Gems… Or Die! while preserving the installed expansion, AA, and custom rules. Completing both missions and The Battle for Rivervale earns the Valley of King Xorbb Hero achievement. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
 
 [Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-xorbb-hero/PEQ-RoF2-upgrade-r50-to-r51.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-xorbb-hero/PEQ-RoF2-upgrade-r50-to-r51.zip.sha256)
 
