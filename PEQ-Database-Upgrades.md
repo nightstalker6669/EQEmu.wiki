@@ -29,7 +29,33 @@ python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
 
 Run the same plan again to confirm `already_applied`. Install the matched r48 runtime and the six Breeding Grounds quest overlays from its package. Preserve unrelated quests and local edits, and review conflicts on the six changed files before reopening access. Use the runner to apply the SQL so the content and migration ledger commit together. If an interruption leaves the outcome unclear, rerun the plan before attempting recovery. The package README covers status codes and rollback.
 
-**EverForge 0.3.1 supports the r46→r47 managed upgrade below. Its built-in update command is incompatible with this r47→r48 bundle.**
+**EverForge 0.3.1 supports the r46→r47 managed upgrade below. Its built-in update command is incompatible with this r47→r48 bundle. For a managed r47 installation, use the 0.3.2 companion below.**
+
+## EverForge 0.3.2 managed upgrade from r47 to r48
+
+Use the [EverForge 0.3.2 companion image](https://hub.docker.com/r/nightsta69/everforge-rof2/tags) for this upgrade on Linux amd64 with Docker Compose. It was verified with the official r48 Linux runtime and the r47→r48 upgrade ZIP above. The test retained the existing database and server volumes, a character and inventory, custom rules, configuration, and two local quest edits.
+
+Keep the existing r47 Compose project, MariaDB and server-data volumes, private environment, and resource overrides. Use the EverForge host helper with the `update` command from the 0.3.1 setup described below. Keep the verified, extracted r47→r48 upgrade bundle together. Verify a restorable backup of the existing installation and stop external writers and local file edits before proceeding.
+
+Add this override to the end of the existing project's Compose file list, preserving all other files and overrides:
+
+```yaml
+services:
+  server:
+    image: nightsta69/everforge-rof2@sha256:2e94c6e9b398f2f22c0d09cc196f674a1e97d66cf1f72b4cb91acf72751b13e0
+```
+
+From the existing setup directory, confirm that `docker compose config --images` lists that digest for the server. Keep MariaDB running and run:
+
+```sh
+python3 everforge.py update rof2-ci-r48-a1-7c71fdd3191e \
+  --manifest /absolute/path/to/extracted/UPGRADE-MANIFEST.json \
+  --manifest-sha256 5a9fa3a26c358645215795885dd232a6adc86d197298fe04c79e4a3c1a7d0c2d
+```
+
+The helper stops Compose writers, verifies a private backup, applies the migration while preserving rules, then installs the paired runtime and refreshes its caches. It restarts the services that were running before the update. If only MariaDB was running, start the server after the update succeeds and verify its health.
+
+If startup is blocked by a pending upgrade, keep writers stopped. After resolving the reported error, rerun the same command with the same target, manifest and rule policy. Keep the backup in `/data/admin/upgrade-backup-*` private. To reverse a committed upgrade, restore the backup in a separate recovery project and verify the paired r47 runtime and database before switching back.
 
 ## Standalone MariaDB upgrade from r46 to r47
 
