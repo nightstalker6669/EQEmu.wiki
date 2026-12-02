@@ -1,8 +1,35 @@
 ## Current release
 
-The r47 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a supported existing r46 installation, use the upgrade package below.
+The r48 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible existing r47 database, use the guarded upgrade below.
 
-[EQEmu r47](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r47-a1-d7ac36f9b3a6) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-11-29-default-era) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+[EQEmu r48](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r48-a1-7c71fdd3191e) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-breeding-ancients) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+
+## Standalone MariaDB upgrade from r47 to r48
+
+Use this package for a compatible existing [r47 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-11-29-default-era). It adds the Breeding Grounds Partisan chain and The Rise of the Ancients while preserving the installed expansion, AA, and custom rules. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
+
+[Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-breeding-ancients/PEQ-RoF2-upgrade-r47-to-r48.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-breeding-ancients/PEQ-RoF2-upgrade-r47-to-r48.zip.sha256)
+
+Verify the ZIP with `sha256sum -c PEQ-RoF2-upgrade-r47-to-r48.zip.sha256`. Extract it and run `sha256sum -c SHA256SUMS` in the extracted directory. Keep the bundled Python runner, manifest, and SQL member together. Use Python 3, the MariaDB client, and a private client options file. Substitute your own options-file path and database name. Use `--native-baseline r47` for a known standalone r47 installation.
+
+```sh
+manifest_sha=5a9fa3a26c358645215795885dd232a6adc86d197298fe04c79e4a3c1a7d0c2d
+python3 upgrade.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r47
+```
+
+When the plan reports `ready`, stop the game, editors, and all other database writers. Verify a restorable backup of the database, server files, quests and configuration. Apply with the same settings:
+
+```sh
+python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r47 --writers-stopped --backup-confirmed
+```
+
+Run the same plan again to confirm `already_applied`. Install the matched r48 runtime and the six Breeding Grounds quest overlays from its package. Preserve unrelated quests and local edits, and review conflicts on the six changed files before reopening access. Use the runner to apply the SQL so the content and migration ledger commit together. If an interruption leaves the outcome unclear, rerun the plan before attempting recovery. The package README covers status codes and rollback.
+
+**EverForge 0.3.1 supports the r46→r47 managed upgrade below. Its built-in update command is incompatible with this r47→r48 bundle.**
 
 ## Standalone MariaDB upgrade from r46 to r47
 
