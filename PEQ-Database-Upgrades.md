@@ -1,8 +1,57 @@
 ## Current release
 
-The r48 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible existing r47 database, use the guarded upgrade below.
+The r49 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible r48 database, use one of the guarded upgrade procedures below.
 
-[EQEmu r48](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r48-a1-7c71fdd3191e) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-breeding-ancients) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+[EQEmu r49](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r49-a1-60161ec1831d) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-zalikors-lair) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+
+## Standalone MariaDB upgrade from r48 to r49
+
+Use this package for a compatible existing [r48 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-breeding-ancients). It adds Zalikor’s Lair while preserving the installed expansion, AA, and custom rules. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
+
+[Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-zalikors-lair/PEQ-RoF2-upgrade-r48-to-r49.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-zalikors-lair/PEQ-RoF2-upgrade-r48-to-r49.zip.sha256)
+
+Verify the ZIP with `sha256sum -c PEQ-RoF2-upgrade-r48-to-r49.zip.sha256`. Extract it and run `sha256sum -c SHA256SUMS` in the extracted directory. Keep the bundled Python runner, manifest, and SQL member together. Use Python 3, the MariaDB client, and a private client options file. Substitute your own options-file path and database name. Use `--native-baseline r48` for a known standalone r48 installation.
+
+```sh
+manifest_sha=d2da36081aa38f5739d5c818ae56c82c5ff44e53186360414e08c5bc685570bd
+python3 upgrade.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r48
+```
+
+When the plan reports `ready`, stop the game, editors, and all other database writers. Verify a restorable backup of the database, server files, quests and configuration. Apply with the same settings:
+
+```sh
+python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r48 --writers-stopped --backup-confirmed
+```
+
+Run the same plan again to confirm `already_applied`. Install the matched r49 runtime and both Breeding Grounds quest overlays from its package. Preserve unrelated quests and local edits, and review conflicts on `quests/breedinggrounds/v0/757047.lua` and `quests/breedinggrounds/v22/757985.lua` before reopening access. Use the runner to apply the SQL so the content and migration ledger commit together. If an interruption leaves the outcome unclear, rerun the plan before attempting recovery. The package README covers status codes and rollback.
+
+## EverForge 0.3.2 managed upgrade from r48 to r49
+
+Use the published [EverForge 0.3.2 image](https://hub.docker.com/r/nightsta69/everforge-rof2/tags) on Linux amd64. Keep the existing r48 Compose project, database and server-data volumes, private environment, and resource overrides. Use the host helper with the `update` command and the verified r48→r49 bundle above. EverForge 0.3.1’s built-in updater predates this bundle format.
+
+Use the same server image digest as the r47→r48 managed upgrade below. If needed, add this override to the existing Compose file list:
+
+```yaml
+services:
+  server:
+    image: nightsta69/everforge-rof2@sha256:2e94c6e9b398f2f22c0d09cc196f674a1e97d66cf1f72b4cb91acf72751b13e0
+```
+
+Confirm the server image in `docker compose config --images`. Verify a restorable backup, keep MariaDB running, and stop external writers and local file edits. From the existing setup directory, run:
+
+```sh
+python3 everforge.py update rof2-ci-r49-a1-60161ec1831d \
+  --manifest /absolute/path/to/extracted/UPGRADE-MANIFEST.json \
+  --manifest-sha256 d2da36081aa38f5739d5c818ae56c82c5ff44e53186360414e08c5bc685570bd
+```
+
+The helper stops Compose writers, verifies a private backup, applies the migration, installs the r49 runtime, and refreshes its caches. The upgrade preserves existing rules and prior Rise completion history. The helper restarts services that were running before the update. If only MariaDB was running, start the server after the update succeeds and verify its health.
+
+If a pending upgrade blocks startup, keep writers stopped and rerun the exact same command after resolving the reported failure. To reverse a committed transition, verify the saved backup in a separate recovery project and pair it with the r48 runtime before switching back.
 
 ## Standalone MariaDB upgrade from r47 to r48
 
