@@ -1,8 +1,57 @@
 ## Current release
 
-The r50 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible r49 database, use one of the guarded upgrade procedures below.
+The r51 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible r50 database, use one of the guarded upgrade procedures below.
 
-[EQEmu r50](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r50-a1-9b7e60661fb6) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-battle-for-rivervale) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+[EQEmu r51](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r51-a1-635a2bb15cb1) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-xorbb-hero) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+
+## Standalone MariaDB upgrade from r50 to r51
+
+Use this package for a compatible existing [r50 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-battle-for-rivervale). It adds The Return of King Xorbb and Find the Gems… Or Die! while preserving the installed expansion, AA, and custom rules. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
+
+[Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-xorbb-hero/PEQ-RoF2-upgrade-r50-to-r51.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-xorbb-hero/PEQ-RoF2-upgrade-r50-to-r51.zip.sha256)
+
+Verify the ZIP with `sha256sum -c PEQ-RoF2-upgrade-r50-to-r51.zip.sha256`. Extract it and run `sha256sum -c SHA256SUMS` in the extracted directory. Keep the bundled Python runner, manifest, and SQL member together. Use Python 3, the MariaDB client, and a private client options file. Substitute your own options-file path and database name. Use `--native-baseline r50` for a known standalone r50 installation.
+
+```sh
+manifest_sha=399e75ce433d9239d14680556397c64c449c763da1274ece1ccf3f91b3610262
+python3 upgrade.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r50
+```
+
+When the plan reports `ready`, stop the game, editors, and all other database writers. Verify a restorable backup of the database, server files, quests and configuration. Apply with the same settings:
+
+```sh
+python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r50 --writers-stopped --backup-confirmed
+```
+
+Run the same plan again to confirm `already_applied`. Install the matched r51 runtime and the four Valley of King Xorbb quest overlays from its package. Preserve unrelated quests and local edits, and review conflicts on `quests/xorbb/753036.lua`, `quests/xorbb/753191.lua`, `quests/xorbb/v22/753990.lua`, and `quests/xorbb/v23/753995.lua` before reopening access. Use the runner to apply the SQL so the content and migration ledger commit together. If an interruption leaves the outcome unclear, rerun the plan before attempting recovery. The package README covers status codes and rollback.
+
+## EverForge 0.3.2 managed upgrade from r50 to r51
+
+Use the published [EverForge 0.3.2 image](https://hub.docker.com/r/nightsta69/everforge-rof2/tags) on Linux amd64. Keep the existing r50 Compose project, database and server-data volumes, private environment, and resource overrides. Use the host helper with the `update` command and the verified r50→r51 bundle above. EverForge 0.3.1’s built-in updater predates this bundle format.
+
+Use the same server image digest as the r49→r50 managed upgrade below. If needed, add this override to the existing Compose file list:
+
+```yaml
+services:
+  server:
+    image: nightsta69/everforge-rof2@sha256:2e94c6e9b398f2f22c0d09cc196f674a1e97d66cf1f72b4cb91acf72751b13e0
+```
+
+Confirm the server image in `docker compose config --images`. Verify a restorable backup, keep MariaDB running, and stop external writers and local file edits. From the existing setup directory, run:
+
+```sh
+python3 everforge.py update rof2-ci-r51-a1-635a2bb15cb1 \
+  --manifest /absolute/path/to/extracted/UPGRADE-MANIFEST.json \
+  --manifest-sha256 399e75ce433d9239d14680556397c64c449c763da1274ece1ccf3f91b3610262
+```
+
+The helper stops Compose writers, verifies a private backup, applies the migration, installs the r51 runtime, and refreshes its caches. The upgrade preserves existing rules and prior mission completion history. The helper restarts services that were running before the update. If only MariaDB was running, start the server after the update succeeds and verify its health.
+
+If a pending upgrade blocks startup, keep writers stopped and rerun the exact same command after resolving the reported failure. To reverse a committed transition, verify the saved backup in a separate recovery project and pair it with the r50 runtime before switching back.
 
 ## Standalone MariaDB upgrade from r49 to r50
 
