@@ -1,8 +1,57 @@
 ## Current release
 
-The r52 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible r51 database, use one of the guarded upgrade procedures below.
+The r53 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the full dump over an existing database replaces tables and can destroy player data. For a compatible r52 database, use one of the guarded upgrade procedures below.
 
-[EQEmu r52](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r52-a1-9bb972073981) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-public-zone-access) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+[EQEmu r53](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r53-a1-efafbf284b81) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-evantil) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+
+## Standalone MariaDB upgrade from r52 to r53
+
+Use this package for a compatible existing [r52 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-public-zone-access). It adds the four Evantil Partisan quests and the Fear Not and Heart of the Oak Hero missions. It preserves the r52 public-zone access changes and your installed expansion, AA, and custom rules. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
+
+[Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-evantil/PEQ-RoF2-upgrade-r52-to-r53.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-02-evantil/PEQ-RoF2-upgrade-r52-to-r53.zip.sha256)
+
+Verify the ZIP with `sha256sum -c PEQ-RoF2-upgrade-r52-to-r53.zip.sha256`. Extract it and run `sha256sum -c SHA256SUMS` in the extracted directory. Keep the bundled Python runner, manifest, and SQL member together. Use Python 3, the MariaDB client, and a private client options file. Substitute your own options-file path and database name. Use `--native-baseline r52` for a known standalone r52 installation.
+
+```sh
+manifest_sha=fa9a5458000c3577d2aed734d069d77b1b52aced975b69c3cf7af54f0a783efd
+python3 upgrade.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r52
+```
+
+When the plan reports `ready`, stop the game, editors, and all other database writers. Verify a restorable backup of the database, server files, quests and configuration. Apply with the same settings:
+
+```sh
+python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r52 --writers-stopped --backup-confirmed
+```
+
+Run the same plan again to confirm `already_applied`. Install the matched r53 runtime before reopening access. Install the seven Evantil quest files listed in the r53 manifest under `quest_overlay_files`: one under `beastdomain/v0`, five under `eviltree`, and `lua_modules/evantil_progression.lua`. Keep unrelated quest files and resolve any conflicts on those paths before opening access. Use the runner to apply the SQL so the content and migration ledger commit together. If an interruption leaves the outcome unclear, rerun the plan before attempting recovery. The package README covers status codes and rollback.
+
+## EverForge 0.3.2 managed upgrade from r52 to r53
+
+Use the published [EverForge 0.3.2 image](https://hub.docker.com/r/nightsta69/everforge-rof2/tags) on Linux amd64. Keep the existing r52 Compose project, database and server-data volumes, private environment, and resource overrides. Use the host helper with the `update` command and the verified r52→r53 bundle above. EverForge 0.3.1’s built-in updater predates this bundle format.
+
+Use the same server image digest as the r51→r52 managed upgrade below. If needed, add this override to the existing Compose file list:
+
+```yaml
+services:
+  server:
+    image: nightsta69/everforge-rof2@sha256:2e94c6e9b398f2f22c0d09cc196f674a1e97d66cf1f72b4cb91acf72751b13e0
+```
+
+Confirm the server image in `docker compose config --images`. Verify a restorable backup, keep MariaDB running, and stop external writers and local file edits. From the existing setup directory, run:
+
+```sh
+python3 everforge.py update rof2-ci-r53-a1-efafbf284b81 \
+  --manifest /absolute/path/to/extracted/UPGRADE-MANIFEST.json \
+  --manifest-sha256 fa9a5458000c3577d2aed734d069d77b1b52aced975b69c3cf7af54f0a783efd
+```
+
+The helper stops Compose writers, verifies a private backup, applies the migration, installs the r53 runtime, and refreshes its caches. The upgrade preserves existing rules and prior mission completion history. The helper restarts services that were running before the update. If only MariaDB was running, start the server after the update succeeds and verify its health.
+
+If a pending upgrade blocks startup, keep writers stopped and rerun the exact same command after resolving the reported failure. To reverse a committed transition, verify the saved backup in a separate recovery project and pair it with the r52 runtime before switching back.
 
 ## Standalone MariaDB upgrade from r51 to r52
 
