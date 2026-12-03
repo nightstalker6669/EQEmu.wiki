@@ -1,8 +1,57 @@
 ## Current release
 
-The r54 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing this dump over an existing database replaces tables and can destroy player data. For a compatible r53 database, use a guarded upgrade below.
+The r55 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing this dump over an existing database replaces tables and can destroy player data. For a compatible r54 database, use a guarded upgrade below.
 
-[EQEmu r54](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r54-a1-fa570755c390) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-grelleths-palace) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+[EQEmu r55](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r55-a1-0fa5f8174e3b) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-03-chapterhouse-of-the-fallen) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+
+## Standalone MariaDB upgrade from r54 to r55
+
+Use this package for a compatible existing [r54 PEQ database](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-02-grelleths-palace). It adds the Chapterhouse Partisan chain and the two Hero missions, Run, You Fools! and A Matter of Life and Death. It preserves the r52 public-zone access changes and your installed expansion, AA, and custom rules. The standalone runner checks the starting schema and required content before writing. If the plan reports a conflict, review the named rows and resolve it before applying.
+
+[Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-03-chapterhouse-of-the-fallen/PEQ-RoF2-upgrade-r54-to-r55.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-03-chapterhouse-of-the-fallen/PEQ-RoF2-upgrade-r54-to-r55.zip.sha256)
+
+Verify the ZIP with `sha256sum -c PEQ-RoF2-upgrade-r54-to-r55.zip.sha256`. Extract it and run `sha256sum -c SHA256SUMS` in the extracted directory. Keep the bundled Python runner, manifest, and SQL member together. Use Python 3, the MariaDB client, and a private client options file. Substitute your own options-file path and database name. Use `--native-baseline r54` for a known standalone r54 installation.
+
+```sh
+manifest_sha=9a9cac0aac67a239904c4c72aee09e320544a647b808666b2bb1143a066dfd82
+python3 upgrade.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r54
+```
+
+When the plan reports `ready`, stop the game, editors, and all other database writers. Verify a restorable backup of the database, server files, quests and configuration. Apply with the same settings:
+
+```sh
+python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --defaults-file /secure/peq-client.cnf \
+  --database peq_full --native-baseline r54 --writers-stopped --backup-confirmed
+```
+
+Run the same plan again to confirm `already_applied`. Install the matched r55 runtime before reopening access. Install the 13 Chapterhouse quest files listed in the r55 manifest under `quest_overlay_files`, including the 12 `chapterhouse` zone scripts and `lua_modules/chapterhouse_progression.lua`. Keep unrelated quest files and resolve any conflicts on those paths before opening access. Use the runner to apply the SQL so the content and migration ledger commit together. If an interruption leaves the outcome unclear, rerun the plan before attempting recovery. The package README covers status codes and rollback.
+
+## EverForge 0.3.2 managed upgrade from r54 to r55
+
+Use the published [EverForge 0.3.2 image](https://hub.docker.com/r/nightsta69/everforge-rof2/tags) on Linux amd64. Keep the existing r54 Compose project, database and server-data volumes, private environment, and resource overrides. Use the host helper with the `update` command and the verified r54→r55 bundle above. EverForge 0.3.1’s built-in updater predates this bundle format.
+
+Use the same server image digest as the r53→r54 managed upgrade below. If needed, add this override to the existing Compose file list:
+
+```yaml
+services:
+  server:
+    image: nightsta69/everforge-rof2@sha256:2e94c6e9b398f2f22c0d09cc196f674a1e97d66cf1f72b4cb91acf72751b13e0
+```
+
+Confirm the server image in `docker compose config --images`. Verify a restorable backup, keep MariaDB running, and stop external writers and local file edits. From the existing setup directory, run:
+
+```sh
+python3 everforge.py update rof2-ci-r55-a1-0fa5f8174e3b \
+  --manifest /absolute/path/to/extracted/UPGRADE-MANIFEST.json \
+  --manifest-sha256 9a9cac0aac67a239904c4c72aee09e320544a647b808666b2bb1143a066dfd82
+```
+
+The helper stops Compose writers, verifies a private backup, applies the migration, installs the r55 runtime, and refreshes its caches. The upgrade preserves existing rules and prior mission completion history. The helper restarts services that were running before the update. If only MariaDB was running, start the server after the update succeeds and verify its health.
+
+If a pending upgrade blocks startup, keep writers stopped and rerun the exact same command after resolving the reported failure. To reverse a committed transition, verify the saved backup in a separate recovery project and pair it with the r54 runtime before switching back.
 
 ## Standalone MariaDB upgrade from r53 to r54
 
