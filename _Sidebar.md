@@ -7,3 +7,6 @@
 - [RoF2 FAQ](https://github.com/nightstalker6669/EQEmu/wiki/RoF2-FAQ)
 - [RoF2 protocol reference](https://github.com/nightstalker6669/EQEmu/wiki/RoF2-Protocol)
 - [PEQ database upgrades](https://github.com/nightstalker6669/EQEmu/wiki/PEQ-Database-Upgrades)
+
+- [EQQuests](https://github.com/gennro/EQQuests)
+- [EQNPCs](https://github.com/nightstalker6669/EQNPCs)
