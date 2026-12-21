@@ -1,8 +1,91 @@
 ## Current release
 
-The r73 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the dump over a populated database can replace tables and destroy player data. For a compatible r72 installation, follow the two-phase upgrade below.
+The r74 full PEQ dump, including `database/full.sql` in the server ZIP, is for a **new, empty database only**. Fresh installs default to Rain of Fear. Importing the dump over a populated database can replace tables and destroy player data. For a compatible r73 installation, follow the two-phase upgrade below.
 
-[EQEmu r73](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r73-a1-d09c2289de18) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-20-hot-tier1) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+[EQEmu r74](https://github.com/nightstalker6669/EQEmu/releases/tag/rof2-ci-r74-a1-4826ea8ed285) · [Matching PEQ release](https://github.com/nightstalker6669/EQEmu-Database/releases/tag/peq-rof2-2026-12-20-hot-tier2-through-tier4) · [RoF2 installation guide](https://github.com/nightstalker6669/EQEmu/blob/develop/docs/rof2/INSTALL.md)
+
+## Two-phase House of Thule Tier 2–4 upgrade from r73 to r74
+
+This upgrade adds House of Thule Tier 2–4 raid progression. The schema helper prepares the Tier 2 and late-raid receipt tables and their recording routines. The existing v2 runner applies the catalog and records the upgrade.
+
+[Upgrade ZIP](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-20-hot-tier2-through-tier4/PEQ-RoF2-upgrade-r73-to-r74.zip) · [ZIP checksum](https://github.com/nightstalker6669/EQEmu-Database/releases/download/peq-rof2-2026-12-20-hot-tier2-through-tier4/PEQ-RoF2-upgrade-r73-to-r74.zip.sha256)
+
+Verify the ZIP with `sha256sum -c PEQ-RoF2-upgrade-r73-to-r74.zip.sha256`. Extract it and run `sha256sum -c SHA256SUMS` in the extracted directory. Keep the bundled helper, runner, manifest, and the SQL files together. Stop all game and database writers. Make and verify a restorable backup of the database and local runtime files before the schema step. Keep the original backup until both phases and the runtime startup checks pass.
+
+### Standalone MariaDB
+
+Use Python 3, the MariaDB client, and a private client options file. Substitute the actual database name and options-file path. Use `--native-baseline r73` for a known standalone r73 installation. Run both schema commands with the same database account. It must be able to inspect the exact stored routine definition and prepare the required objects. The server database account needs EXECUTE on the new routine and its usual table permissions.
+
+```sh
+manifest_sha=38ef3b307d9b79fa870ac6e98c3cb92aea75bca377999ab22f00f16ec50e5b05
+db=peq_full
+client_cnf=/secure/peq-client.cnf
+
+python3 schema-bootstrap.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --database "$db" \
+  --defaults-file "$client_cnf" --native-baseline r73
+```
+
+When the plan reports `needs_schema`, apply the schema step with writers stopped and the backup verified. If the plan reports `already_present`, continue to the catalog plan.
+
+```sh
+python3 schema-bootstrap.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --database "$db" \
+  --defaults-file "$client_cnf" --native-baseline r73 \
+  --writers-stopped --backup-confirmed
+```
+
+After `prepared` or `already_present`, run the catalog plan.
+
+```sh
+python3 upgrade.py plan --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --database "$db" \
+  --defaults-file "$client_cnf" --native-baseline r73
+```
+
+Apply only when the plan reports `ready`.
+
+```sh
+python3 upgrade.py apply --manifest UPGRADE-MANIFEST.json \
+  --manifest-sha256 "$manifest_sha" --database "$db" \
+  --defaults-file "$client_cnf" --native-baseline r73 \
+  --writers-stopped --backup-confirmed
+```
+
+Repeat the catalog plan and confirm `already_applied`. Install the exact matched server package and quest overlays before starting the server. Back up local Lua edits and resolve conflicts on changed paths before reopening access.
+
+### EverForge 0.3.3 managed upgrade
+
+Keep the same r73 Compose project, named volumes, private environment, runtime configuration, and resource overrides. Use the existing EverForge 0.3.3 image on Linux amd64. Verify the selected project and database, stop game and other writers, and keep the project's MariaDB service running. Take and verify the pre-DDL backup before running the helper. The existing updater makes its own backup after the helper step.
+
+Set `bundle` and `client_cnf` to absolute paths under your control. The private client options file must connect to the intended project's internal MariaDB service and be readable by the helper container. The installed EverForge marker selects the baseline. Use the same account for schema planning and preparation, and verify it can inspect the stored routine definition. The server database account needs EXECUTE on the new routine and its usual table permissions. Match your existing MariaDB connection settings. The stock isolated Ubuntu Compose setup uses `protocol=TCP` and `skip-ssl` in its private client options. Use your deployment’s verified TLS settings if applicable.
+
+```sh
+bundle=/absolute/path/to/extracted-upgrade
+client_cnf=/secure/peq-client.cnf
+manifest_sha=38ef3b307d9b79fa870ac6e98c3cb92aea75bca377999ab22f00f16ec50e5b05
+
+docker compose --profile '*' run --rm --pull never --no-deps -T --user 0:0 \
+  --volume "$bundle:/upgrade-input:ro" \
+  --volume "$client_cnf:/run/peq-client.cnf:ro" \
+  --entrypoint python3 server /upgrade-input/schema-bootstrap.py plan \
+  --manifest /upgrade-input/UPGRADE-MANIFEST.json --manifest-sha256 "$manifest_sha" \
+  --database peq_full --defaults-file /run/peq-client.cnf
+```
+
+On `needs_schema`, use the same command with `apply` in place of `plan` and append `--writers-stopped --backup-confirmed`. After `prepared` or `already_present`, use the existing updater from the original setup directory with the same Compose selection.
+
+```sh
+python3 everforge.py update rof2-ci-r74-a1-4826ea8ed285 \
+  --manifest "$bundle/UPGRADE-MANIFEST.json" \
+  --manifest-sha256 "$manifest_sha"
+```
+
+If EverForge reports that serving configuration and the migration database differ, keep writers stopped and verify that the serving configuration and the updater use the same project database and expected application credentials. Verify the update succeeded before restarting game services that remain stopped. Check World and Zone registration and the expected loaded quest files.
+
+### Interruption and recovery
+
+If either phase stops unexpectedly, keep writers stopped and rerun its read-only plan. `already_present` confirms the expected tables and stored routine. `already_applied` confirms the catalog ledger committed. If a plan reports a conflict or a different schema, investigate the reported difference before writing. For a full rollback after either phase, restore the verified pre-DDL backup and the matching r73 server files in a separate recovery environment before switching back.
 
 ## Two-phase House of Thule Tier 1 upgrade from r72 to r73
 
